@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../providers/game_provider.dart';
 import '../providers/user_provider.dart';
-import '../models/game.dart';
+import '../services/sound_service.dart';
+import '../services/ad_service.dart';
 import '../widgets/game_board.dart';
 import '../widgets/game_keyboard.dart';
 import 'game_result_screen.dart';
@@ -15,22 +17,28 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> {
-  final TextEditingController _controller = TextEditingController();
-  final FocusNode _focusNode = FocusNode();
-  int _selectedPosition = 1; // İlk harf açık, 2. pozisyondan başla
+  BannerAd? _bannerAd;
+  bool _isBannerLoaded = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _focusNode.requestFocus();
-    });
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    if (!userProvider.user.isVip) {
+      _bannerAd = AdService().createBannerAd(
+        onLoaded: () {
+          if (mounted) setState(() => _isBannerLoaded = true);
+        },
+        onFailed: () {
+          if (mounted) setState(() => _isBannerLoaded = false);
+        },
+      )..load();
+    }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
-    _focusNode.dispose();
+    _bannerAd?.dispose();
     super.dispose();
   }
 
@@ -62,27 +70,14 @@ class _GameScreenState extends State<GameScreen> {
           title: const Text('Kelime Ustası'),
           backgroundColor: Theme.of(context).colorScheme.primary,
           foregroundColor: Colors.white,
-          actions: [
-            Consumer<GameProvider>(
-              builder: (context, gameProvider, child) {
-                final hintCost = gameProvider.getHintCost();
-                return IconButton(
-                  onPressed: () => _useHint(context, hintCost),
-                  icon: Row(
-                    children: [
-                      const Icon(Icons.lightbulb_outline),
-                      const SizedBox(width: 4),
-                      Text(
-                        '$hintCost',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
         ),
+        bottomNavigationBar: (_bannerAd != null && _isBannerLoaded)
+            ? SizedBox(
+                width: double.infinity,
+                height: _bannerAd!.size.height.toDouble(),
+                child: AdWidget(ad: _bannerAd!),
+              )
+            : null,
         body: Consumer<GameProvider>(
           builder: (context, gameProvider, child) {
             final game = gameProvider.currentGame;
@@ -109,23 +104,53 @@ class _GameScreenState extends State<GameScreen> {
                   flex: 2,
                   child: GameBoard(
                     game: game,
-                    selectedPosition: _selectedPosition,
-                    onPositionSelected: (position) {
-                      setState(() {
-                        _selectedPosition = position;
-                      });
-                      _focusNode.requestFocus();
+                    onTileSelected: (row, col) {
+                      gameProvider.selectTile(row, col);
+                    },
+                  ),
+                ),
+
+                // İpucu butonu
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  child: Consumer<UserProvider>(
+                    builder: (context, userProvider, child) {
+                      final hintCost = gameProvider.getHintCost();
+                      final canAfford = userProvider.canAfford(hintCost);
+
+                      return ElevatedButton.icon(
+                        onPressed: canAfford ? () => _useHint(context, hintCost) : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.amber,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.lightbulb, size: 24),
+                        label: Text(
+                          'İpucu Al ($hintCost 🪙)',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      );
                     },
                   ),
                 ),
 
                 // Klavye
                 Expanded(
-                  child: GameKeyboard(
-                    keyboardStatus: game.keyboardStatus,
-                    onKeyPressed: (key) => _onKeyPressed(key, game),
-                    onBackspace: _onBackspace,
-                    onEnter: () => _onEnter(game),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: GameKeyboard(
+                      keyboardStatus: game.keyboardStatus,
+                      onKeyPressed: _onKeyPressed,
+                      onBackspace: _onBackspace,
+                      onEnter: _onEnter,
+                    ),
                   ),
                 ),
               ],
@@ -136,89 +161,39 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  void _onKeyPressed(String key, Game game) {
-    if (_selectedPosition >= game.wordLength) {
-      // Son pozisyondaysa enter tuşuna bas
-      _onEnter(game);
-      return;
-    }
-
-    setState(() {
-      final currentGuess = _getCurrentGuess(game);
-      final updatedGuess = currentGuess.substring(0, _selectedPosition) +
-          key +
-          currentGuess.substring(_selectedPosition + 1);
-      _controller.text = updatedGuess;
-
-      // Sonraki pozisyona geç
-      _selectedPosition = (_selectedPosition + 1).clamp(0, game.wordLength - 1);
-    });
+  void _onKeyPressed(String key) {
+    final gameProvider = Provider.of<GameProvider>(context, listen: false);
+    gameProvider.addLetter(key);
+    SoundService().playTap();
   }
 
   void _onBackspace() {
-    setState(() {
-      final text = _controller.text;
-      if (_selectedPosition > 0 && text.isNotEmpty) {
-        _selectedPosition--;
-        final updatedGuess = text.substring(0, _selectedPosition) +
-            '_' +
-            text.substring(_selectedPosition + 1);
-        _controller.text = updatedGuess;
-      }
-    });
+    final gameProvider = Provider.of<GameProvider>(context, listen: false);
+    gameProvider.deleteLetter();
+    SoundService().playDelete();
   }
 
-  void _onEnter(Game game) {
-    final guess = _controller.text.toUpperCase();
+  void _onEnter() async {
+    final gameProvider = Provider.of<GameProvider>(context, listen: false);
+    final game = gameProvider.currentGame;
 
-    // İlk harfi kontrol et
-    if (guess.isEmpty || guess[0] != game.targetWord[0].toUpperCase()) {
+    if (game == null) return;
+
+    final error = await gameProvider.submitGuess();
+
+    if (error != null && mounted) {
+      SoundService().playWrong();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-              'Kelime ${game.targetWord[0].toUpperCase()} harfi ile başlamalı!'),
+          content: Text(error),
           backgroundColor: Colors.red,
+          duration: const Duration(seconds: 2),
         ),
       );
-      return;
+    } else {
+      // Başarılı tahmin — flip sesi
+      SoundService().playFlip();
     }
-
-    // Kelime uzunluğunu kontrol et
-    if (guess.length != game.wordLength || guess.contains('_')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Lütfen tüm harfleri doldurun!'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    // Tahmini ekle
-    final gameProvider = Provider.of<GameProvider>(context, listen: false);
-    gameProvider.makeGuess(guess);
-
-    // Yeni tahmin için sıfırla
-    setState(() {
-      _controller.clear();
-      _selectedPosition = 1; // İlk harf açık, 2. pozisyondan başla
-    });
-  }
-
-  String _getCurrentGuess(Game game) {
-    final firstLetter = game.targetWord[0].toUpperCase();
-    final text = _controller.text.toUpperCase();
-
-    // Mevcut tahmini oluştur
-    String guess = firstLetter;
-    for (int i = 1; i < game.wordLength; i++) {
-      if (i < text.length) {
-        guess += text[i];
-      } else {
-        guess += '_';
-      }
-    }
-    return guess;
   }
 
   void _useHint(BuildContext context, int cost) {
@@ -249,6 +224,7 @@ class _GameScreenState extends State<GameScreen> {
             onPressed: () {
               userProvider.spendGold(cost);
               gameProvider.useHint();
+              SoundService().playHint();
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(

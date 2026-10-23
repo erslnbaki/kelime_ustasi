@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../models/game.dart';
+import '../models/tile.dart';
 
 class GameKeyboard extends StatelessWidget {
-  final Map<String, LetterStatus> keyboardStatus;
+  final Map<String, TileState> keyboardStatus;
   final Function(String) onKeyPressed;
   final VoidCallback onBackspace;
   final VoidCallback onEnter;
@@ -76,15 +76,15 @@ class GameKeyboard extends StatelessWidget {
     final status = keyboardStatus[key];
     if (status != null) {
       switch (status) {
-        case LetterStatus.correct:
+        case TileState.correct:
           bgColor = Colors.green;
           textColor = Colors.white;
           break;
-        case LetterStatus.wrongPosition:
+        case TileState.present:
           bgColor = Colors.amber;
           textColor = Colors.white;
           break;
-        case LetterStatus.notInWord:
+        case TileState.absent:
           bgColor = Colors.grey;
           textColor = Colors.white;
           break;
@@ -108,7 +108,7 @@ class GameKeyboard extends StatelessWidget {
             child: Text(
               key,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: 22,
                 fontWeight: FontWeight.bold,
                 color: textColor,
               ),

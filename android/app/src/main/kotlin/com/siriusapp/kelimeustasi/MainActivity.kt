@@ -1,4 +1,4 @@
-package com.example.kelime_ustasi
+package com.siriusapp.kelimeustasi
 
 import io.flutter.embedding.android.FlutterActivity
 

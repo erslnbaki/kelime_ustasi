@@ -4,6 +4,7 @@ import '../providers/user_provider.dart';
 import '../providers/game_provider.dart';
 import '../models/game.dart';
 import 'game_screen.dart';
+import '../services/ad_service.dart';
 
 class GameModeSelectionScreen extends StatelessWidget {
   const GameModeSelectionScreen({super.key});
@@ -12,7 +13,7 @@ class GameModeSelectionScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Oyun Modu Seç'),
+        title: const Text('Oyun Modu Sec'),
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
       ),
@@ -32,7 +33,7 @@ class GameModeSelectionScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Text(
-                'Harf Sayısını Seç',
+                'Harf Sayisini Sec',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
@@ -57,6 +58,7 @@ class GameModeSelectionScreen extends StatelessWidget {
     return Consumer<UserProvider>(
       builder: (context, userProvider, child) {
         final canAfford = userProvider.canAfford(cost);
+        final canWatchFreeAd = userProvider.canWatchFreeGameAd();
 
         return Card(
           elevation: 8,
@@ -64,7 +66,11 @@ class GameModeSelectionScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
           child: InkWell(
-            onTap: canAfford ? () => _startGame(context, wordLength) : null,
+            onTap: canAfford
+                ? () => _startGame(context, wordLength)
+                : (canWatchFreeAd && !userProvider.user.isVip
+                    ? () => _showFreeGameAdDialog(context, wordLength)
+                    : null),
             borderRadius: BorderRadius.circular(20),
             child: Container(
               width: 300,
@@ -79,13 +85,15 @@ class GameModeSelectionScreen extends StatelessWidget {
                         ],
                       )
                     : LinearGradient(
-                        colors: [Colors.grey, Colors.grey.shade700],
+                        colors: canWatchFreeAd
+                            ? [Colors.amber.shade600, Colors.orange.shade700]
+                            : [Colors.grey, Colors.grey.shade700],
                       ),
               ),
               child: Column(
                 children: [
                   Text(
-                    '$wordLength HARFLİ',
+                    '$wordLength HARFLI',
                     style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
@@ -94,7 +102,7 @@ class GameModeSelectionScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    '$wordLength tahmin hakkı',
+                    '$wordLength tahmin hakki',
                     style: const TextStyle(
                       fontSize: 16,
                       color: Colors.white70,
@@ -120,10 +128,28 @@ class GameModeSelectionScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (!canAfford) ...[
+                  if (!canAfford && canWatchFreeAd) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.video_library, color: Colors.white, size: 18),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Reklam izle, oyna (${userProvider.remainingFreeGameAds} kaldi)',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (!canAfford && !canWatchFreeAd) ...[
                     const SizedBox(height: 12),
                     const Text(
-                      'Yetersiz altın!',
+                      'Yetersiz altin!',
                       style: TextStyle(
                         color: Colors.red,
                         fontWeight: FontWeight.bold,
@@ -139,34 +165,97 @@ class GameModeSelectionScreen extends StatelessWidget {
     );
   }
 
+  void _showFreeGameAdDialog(BuildContext context, int wordLength) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reklam Izle, Oyna'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.video_library, size: 64, color: Colors.amber),
+            const SizedBox(height: 16),
+            Text(
+              'Reklam izleyerek $wordLength harfli oyunu ucretsiz oynayabilirsin!',
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('IPTAL'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await _startFreeGame(context, wordLength);
+            },
+            icon: const Icon(Icons.play_arrow),
+            label: const Text('IZLE VE OYNA'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _startFreeGame(BuildContext context, int wordLength) async {
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    final gameProvider = Provider.of<GameProvider>(context, listen: false);
+
+    final adService = AdService();
+    if (!adService.isRewardedAdReady) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Reklam yükleniyor, lütfen bekleyin...')),
+        );
+      }
+      return;
+    }
+
+    await adService.showRewardedAd(
+      onRewarded: () async {
+        final success = await userProvider.watchFreeGameAd();
+        if (!success) return;
+
+        await gameProvider.startNewGame(wordLength);
+
+        if (context.mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const GameScreen(),
+            ),
+          );
+        }
+      },
+    );
+  }
+
   void _startGame(BuildContext context, int wordLength) async {
     final userProvider = Provider.of<UserProvider>(context, listen: false);
     final gameProvider = Provider.of<GameProvider>(context, listen: false);
 
     final cost = Game.getGameCost(wordLength);
 
-    // Altın kontrolü
     if (!userProvider.canAfford(cost)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Yetersiz altın!'),
+          content: Text('Yetersiz altin!'),
           backgroundColor: Colors.red,
         ),
       );
       return;
     }
 
-    // Altını harca
     userProvider.spendGold(cost);
-
-    // Oyunu başlat
     await gameProvider.startNewGame(wordLength);
 
     if (context.mounted) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => GameScreen(),
+          builder: (_) => const GameScreen(),
         ),
       );
     }

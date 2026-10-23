@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
+import '../services/sound_service.dart';
+import '../services/supabase_service.dart';
+import 'privacy_policy_screen.dart';
+import 'terms_of_use_screen.dart';
+import 'auth_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -49,71 +54,118 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
 
-              // Hesap Bilgileri
+              // Hesap
               _buildSection(
                 context,
-                'HESAP BİLGİLERİ',
+                'HESAP',
                 [
-                  ListTile(
-                    leading:
-                        const Icon(Icons.monetization_on, color: Colors.amber),
-                    title: const Text('Altın'),
-                    trailing: Text(
-                      userProvider.user.gold.toString(),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                  if (userProvider.isGoogleUser) ...[
+                    ListTile(
+                      leading: const Icon(Icons.check_circle, color: Colors.green),
+                      title: const Text('Google Hesabi Bagli'),
+                      subtitle: Text(userProvider.userEmail ?? ''),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      child: OutlinedButton.icon(
+                        onPressed: () => _showSignOutDialog(context, userProvider),
+                        icon: const Icon(Icons.logout, color: Colors.red),
+                        label: const Text(
+                          'Hesaptan Cikis Yap',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 48),
+                          side: const BorderSide(color: Colors.red),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.diamond, color: Colors.cyan),
-                    title: const Text('Elmas'),
-                    trailing: Text(
-                      userProvider.user.diamond.toString(),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                  ] else ...[
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.orange.shade200),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(Icons.warning_amber_rounded, color: Colors.orange.shade700, size: 32),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Hesabin yedeklenmedi!',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.orange.shade900,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Uygulamayi silersen tum ilerlemenizi kaybedersin. Google ile giris yaparak verilerini yedekle.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.orange.shade800,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  ListTile(
-                    leading: Icon(Icons.emoji_events,
-                        color: Theme.of(context).colorScheme.primary),
-                    title: const Text('Lig'),
-                    trailing: Text(
-                      'Lig ${userProvider.user.currentLeague}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      child: ElevatedButton.icon(
+                        onPressed: () async {
+                          final success = await userProvider.signInWithGoogle();
+                          if (context.mounted) {
+                            final errorDetail = SupabaseService().lastError;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(success
+                                    ? 'Google hesabi basariyla baglandi!'
+                                    : 'Giris basarisiz oldu.\n${errorDetail ?? ''}'),
+                                backgroundColor: success ? Colors.green : Colors.red,
+                                duration: Duration(seconds: success ? 3 : 6),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.login),
+                        label: const Text('Google ile Giris Yap'),
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 48),
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
 
-              // Mağaza
+              // Bildirimler
               _buildSection(
                 context,
-                'MAĞAZA',
+                'BİLDİRİMLER',
                 [
-                  ListTile(
-                    leading:
-                        const Icon(Icons.shopping_cart, color: Colors.green),
-                    title: const Text('Altın Satın Al'),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () =>
-                        _showPurchaseDialog(context, userProvider, false),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.diamond, color: Colors.cyan),
-                    title: const Text('Elmas Satın Al'),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () =>
-                        _showPurchaseDialog(context, userProvider, true),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.star, color: Colors.purple),
-                    title: const Text('VIP Üyelik'),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () => _showVipDialog(context, userProvider),
+                  SwitchListTile(
+                    title: const Text('Bildirimler'),
+                    subtitle: const Text('Günün kelimesi ve hediye kutusu hatırlatmaları'),
+                    secondary: Icon(
+                      userProvider.notificationsEnabled
+                          ? Icons.notifications_active
+                          : Icons.notifications_off,
+                    ),
+                    value: userProvider.notificationsEnabled,
+                    onChanged: (value) {
+                      userProvider.toggleNotifications(value);
+                    },
                   ),
                 ],
               ),
@@ -125,26 +177,36 @@ class SettingsScreen extends StatelessWidget {
                 [
                   SwitchListTile(
                     title: const Text('Ses Efektleri'),
-                    secondary: const Icon(Icons.volume_up),
-                    value: true,
+                    subtitle: const Text('Tuş ve oyun sesleri'),
+                    secondary: Icon(
+                      userProvider.soundEnabled
+                          ? Icons.volume_up
+                          : Icons.volume_off,
+                    ),
+                    value: userProvider.soundEnabled,
                     onChanged: (value) {
-                      // TODO: Ses ayarı kaydet
+                      userProvider.toggleSound(value);
+                      SoundService().updateSettings(
+                        sound: value,
+                        music: userProvider.musicEnabled,
+                      );
                     },
                   ),
                   SwitchListTile(
                     title: const Text('Müzik'),
-                    secondary: const Icon(Icons.music_note),
-                    value: false,
+                    subtitle: const Text('Arka plan müziği'),
+                    secondary: Icon(
+                      userProvider.musicEnabled
+                          ? Icons.music_note
+                          : Icons.music_off,
+                    ),
+                    value: userProvider.musicEnabled,
                     onChanged: (value) {
-                      // TODO: Müzik ayarı kaydet
-                    },
-                  ),
-                  SwitchListTile(
-                    title: const Text('Bildirimler'),
-                    secondary: const Icon(Icons.notifications),
-                    value: true,
-                    onChanged: (value) {
-                      // TODO: Bildirim ayarı kaydet
+                      userProvider.toggleMusic(value);
+                      SoundService().updateSettings(
+                        sound: userProvider.soundEnabled,
+                        music: value,
+                      );
                     },
                   ),
                 ],
@@ -165,7 +227,12 @@ class SettingsScreen extends StatelessWidget {
                     title: const Text('Gizlilik Politikası'),
                     trailing: const Icon(Icons.arrow_forward_ios),
                     onTap: () {
-                      // TODO: Gizlilik politikası
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const PrivacyPolicyScreen(),
+                        ),
+                      );
                     },
                   ),
                   ListTile(
@@ -173,7 +240,12 @@ class SettingsScreen extends StatelessWidget {
                     title: const Text('Kullanım Koşulları'),
                     trailing: const Icon(Icons.arrow_forward_ios),
                     onTap: () {
-                      // TODO: Kullanım koşulları
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const TermsOfUseScreen(),
+                        ),
+                      );
                     },
                   ),
                 ],
@@ -207,100 +279,43 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  void _showSignOutDialog(BuildContext context, UserProvider userProvider) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hesaptan Cikis Yap'),
+        content: const Text(
+          'Google hesabindan cikis yapilacak. Giris ekranina yonlendirileceksiniz.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('IPTAL'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await userProvider.signOutGoogle();
+              if (context.mounted) {
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const AuthScreen()),
+                  (route) => false,
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('CIKIS YAP'),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
   }
 
-  void _showPurchaseDialog(
-      BuildContext context, UserProvider provider, bool isDiamond) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(isDiamond ? 'Elmas Satın Al' : 'Altın Satın Al'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Bu özellik henüz aktif değil.'),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () {
-                // Demo için para ekle
-                if (isDiamond) {
-                  provider.addDiamond(100);
-                } else {
-                  provider.addGold(1000);
-                }
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      isDiamond ? '100 elmas eklendi!' : '1000 altın eklendi!',
-                    ),
-                  ),
-                );
-              },
-              child: const Text('Demo: Ücretsiz Ekle'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('KAPAT'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showVipDialog(BuildContext context, UserProvider provider) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('VIP Üyelik'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'VIP Üyelik Avantajları:',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            const Text('• Reklamsız oyun deneyimi'),
-            const Text('• Günlük 200 bonus altın'),
-            const Text('• Aylık 50 elmas'),
-            const Text('• Özel avatarlar ve çerçeveler'),
-            const SizedBox(height: 16),
-            const Text(
-              'Aylık: 29.99 TL',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.purple,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('İPTAL'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              provider.activateVip(1);
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('VIP üyelik aktif edildi!'),
-                  backgroundColor: Colors.purple,
-                ),
-              );
-            },
-            child: const Text('SATIN AL (Demo)'),
-          ),
-        ],
-      ),
-    );
-  }
 }

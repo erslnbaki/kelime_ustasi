@@ -3,13 +3,15 @@ import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
 
 class CurrencyDisplay extends StatelessWidget {
-  const CurrencyDisplay({super.key});
+  final VoidCallback? onTap;
+
+  const CurrencyDisplay({super.key, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return Consumer<UserProvider>(
       builder: (context, userProvider, child) {
-        return Row(
+        final content = Row(
           children: [
             _buildCurrencyItem(
               context,
@@ -26,6 +28,15 @@ class CurrencyDisplay extends StatelessWidget {
             ),
           ],
         );
+
+        if (onTap != null) {
+          return GestureDetector(
+            onTap: onTap,
+            child: content,
+          );
+        }
+
+        return content;
       },
     );
   }
