@@ -5,7 +5,6 @@ import '../models/game_theme.dart';
 import '../providers/user_provider.dart';
 import '../widgets/currency_display.dart';
 import '../services/ad_service.dart';
-import '../services/revenue_cat_service.dart';
 
 class ShopScreen extends StatefulWidget {
   final int initialTab;
@@ -759,7 +758,7 @@ class _ShopScreenState extends State<ShopScreen>
             gems: 50,
             price: '₺34,99',
             label: 'Bir Avuc Elmas',
-            productId: 'gems-50',
+            productId: 'gems_50',
           ),
           const SizedBox(height: 12),
           _buildGemPackage(
@@ -767,7 +766,7 @@ class _ShopScreenState extends State<ShopScreen>
             gems: 120,
             price: '₺69,99',
             label: 'Elmas Kesesi',
-            productId: 'gems-120',
+            productId: 'gems_120',
             bonus: 24,
           ),
           const SizedBox(height: 12),
@@ -776,7 +775,7 @@ class _ShopScreenState extends State<ShopScreen>
             gems: 300,
             price: '₺149,99',
             label: 'Elmas Sandigi',
-            productId: 'gems-300',
+            productId: 'gems_300',
             bonus: 150,
             popular: true,
           ),
@@ -786,7 +785,7 @@ class _ShopScreenState extends State<ShopScreen>
             gems: 800,
             price: '₺299,99',
             label: 'Elmas Hazinesi',
-            productId: 'gems-800',
+            productId: 'gems_800',
             bonus: 300,
           ),
         ],

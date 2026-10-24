@@ -9,15 +9,6 @@ class GameProvider with ChangeNotifier {
   final WordService _wordService = WordService();
 
   Game? get currentGame => _currentGame;
-  bool get hasActiveGame => _currentGame != null;
-  bool get isGameOver => _currentGame?.isComplete ?? false;
-  bool get hasWon => _currentGame?.isWon ?? false;
-
-  // Keyboard state
-  Map<String, TileState> get keyboardStates {
-    if (_currentGame == null) return {};
-    return GuessChecker.getKeyboardStates(_currentGame!.board);
-  }
 
   Future<void> startNewGame(int wordLength) async {
     final word = await _wordService.getRandomWord(wordLength);
@@ -191,8 +182,4 @@ class GameProvider with ChangeNotifier {
     return 25; // Sabit ipucu maliyeti
   }
 
-  void endGame() {
-    _currentGame = null;
-    notifyListeners();
-  }
 }

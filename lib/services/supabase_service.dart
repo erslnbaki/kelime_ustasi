@@ -259,7 +259,7 @@ class SupabaseService {
           .gt('weekly_score', userScore)
           .count(CountOption.exact);
 
-      return (result.count ?? 0) + 1;
+      return result.count + 1;
     } catch (e) {
       print('Sıralama getirme hatası: $e');
       return -1;
@@ -308,7 +308,7 @@ class SupabaseService {
           .eq('current_league', league)
           .count(CountOption.exact);
 
-      return result.count ?? 0;
+      return result.count;
     } catch (e) {
       print('Oyuncu sayısı hatası: $e');
       return 0;
@@ -564,44 +564,6 @@ class SupabaseService {
           .eq('is_read', false);
     } catch (e) {
       print('Okundu isaretleme hatasi: $e');
-    }
-  }
-
-  // Okunmamis mesaj sayisi (tum arkadaslardan)
-  Future<int> getUnreadMessageCount() async {
-    if (!isAuthenticated) return 0;
-
-    try {
-      final result = await _client
-          .from('messages')
-          .select()
-          .eq('receiver_id', userId!)
-          .eq('is_read', false)
-          .count(CountOption.exact);
-
-      return result.count;
-    } catch (e) {
-      print('Okunmamis mesaj sayisi hatasi: $e');
-      return 0;
-    }
-  }
-
-  // Belirli bir arkadastan okunmamis mesaj sayisi
-  Future<int> getUnreadCountFrom(String senderId) async {
-    if (!isAuthenticated) return 0;
-
-    try {
-      final result = await _client
-          .from('messages')
-          .select()
-          .eq('sender_id', senderId)
-          .eq('receiver_id', userId!)
-          .eq('is_read', false)
-          .count(CountOption.exact);
-
-      return result.count;
-    } catch (e) {
-      return 0;
     }
   }
 

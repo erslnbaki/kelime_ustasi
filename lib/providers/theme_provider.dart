@@ -8,14 +8,6 @@ class AppThemeProvider with ChangeNotifier {
   GameTheme get currentTheme => _currentTheme;
   ThemeColors get colors => _currentTheme.colors;
 
-  void updateTheme(String themeId) {
-    final theme = GameTheme.getById(themeId);
-    if (theme != null) {
-      _currentTheme = theme;
-      notifyListeners();
-    }
-  }
-
   /// UserProvider ile senkronize et - sadece farklıysa güncelle (titreme önleme)
   void syncWithUserTheme(String themeId) {
     if (_currentTheme.id != themeId) {

@@ -232,11 +232,6 @@ class User {
     );
   }
 
-  // Ana sayfa reklam izle (sınırsız)
-  bool canWatchAd() {
-    return true;
-  }
-
   void resetDailyAdCount() {
     // Ana sayfa reklamı artık sınırsız, reset gerekmiyor
   }
@@ -262,11 +257,6 @@ class User {
       daily2xAdCount = 0;
       last2xAdDate = now;
     }
-  }
-
-  int get remaining2xAds {
-    resetDaily2xAdCount();
-    return 5 - daily2xAdCount;
   }
 
   // Ucretsiz oyun reklami (3/gun)

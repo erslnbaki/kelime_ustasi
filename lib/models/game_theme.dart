@@ -160,27 +160,6 @@ class GameTheme {
     }
   }
 
-  static List<GameTheme> getByCategory(ThemeCategory category) {
-    return getAllThemes().where((theme) => theme.category == category).toList();
-  }
-
-  static List<GameTheme> getFreeThemes() {
-    return getAllThemes().where((theme) => theme.isFree).toList();
-  }
-
-  static List<GameTheme> getGoldThemes() {
-    return getAllThemes().where((theme) => theme.goldCost > 0).toList();
-  }
-
-  static List<GameTheme> getGemThemes() {
-    return getAllThemes()
-        .where((theme) => theme.gemCost > 0 && !theme.isVipOnly)
-        .toList();
-  }
-
-  static List<GameTheme> getVipThemes() {
-    return getAllThemes().where((theme) => theme.isVipOnly).toList();
-  }
 }
 
 /// Tema renk tanimlamasi

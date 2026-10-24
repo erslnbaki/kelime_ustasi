@@ -48,19 +48,6 @@ class Avatar {
     }
   }
 
-  String get rarityName {
-    switch (rarity) {
-      case AvatarRarity.free:
-        return 'Ucretsiz';
-      case AvatarRarity.common:
-        return 'Yaygin';
-      case AvatarRarity.rare:
-        return 'Nadir';
-      case AvatarRarity.legendary:
-        return 'Efsanevi';
-    }
-  }
-
   static List<Avatar> getAllAvatars() {
     return const [
       // --- UCRETSIZ ---

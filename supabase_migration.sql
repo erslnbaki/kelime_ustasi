@@ -65,45 +65,28 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- 5. Haftalık lig reset fonksiyonu
 -- Her Pazartesi çalıştırılacak: top 3 yükselir, alt 3 düşer, skorlar sıfırlanır
+-- Sıralar tek seferde hesaplanır; böylece yükselen oyuncu aynı çalıştırmada bir üst ligde tekrar yükselmez.
 CREATE OR REPLACE FUNCTION weekly_league_reset()
 RETURNS void AS $$
-DECLARE
-  league_id INT;
-  player_count INT;
 BEGIN
-  -- Her lig için yükselme/düşme işlemi
-  FOR league_id IN 1..7 LOOP
-    -- Bu ligdeki oyuncu sayısını kontrol et
-    SELECT COUNT(*) INTO player_count
-    FROM profiles WHERE current_league = league_id;
-
-    -- En az 6 oyuncu yoksa yükselme/düşme yapma
-    IF player_count < 6 THEN
-      CONTINUE;
-    END IF;
-
-    -- Top 3: bir üst lige yükselt (max 7)
-    IF league_id < 7 THEN
-      UPDATE profiles SET current_league = current_league + 1
-      WHERE id IN (
-        SELECT id FROM profiles
-        WHERE current_league = league_id AND weekly_score > 0
-        ORDER BY weekly_score DESC
-        LIMIT 3
-      );
-    END IF;
-
-    -- Alt 3: bir alt lige düşür (min 1)
-    IF league_id > 1 THEN
-      UPDATE profiles SET current_league = current_league - 1
-      WHERE id IN (
-        SELECT id FROM profiles
-        WHERE current_league = league_id
-        ORDER BY weekly_score ASC
-        LIMIT 3
-      );
-    END IF;
-  END LOOP;
+  WITH ranked AS (
+    SELECT id, current_league, weekly_score,
+      COUNT(*) OVER (PARTITION BY current_league) AS player_count,
+      ROW_NUMBER() OVER (PARTITION BY current_league ORDER BY weekly_score DESC) AS top_rank,
+      ROW_NUMBER() OVER (PARTITION BY current_league ORDER BY weekly_score ASC) AS bottom_rank
+    FROM profiles
+    WHERE current_league BETWEEN 1 AND 7
+  )
+  UPDATE profiles p SET current_league = CASE
+      -- Top 3: bir üst lige yükselt (max 7)
+      WHEN r.top_rank <= 3 AND r.weekly_score > 0 AND r.current_league < 7 THEN r.current_league + 1
+      -- Alt 3: bir alt lige düşür (min 1)
+      WHEN r.bottom_rank <= 3 AND r.current_league > 1 THEN r.current_league - 1
+      ELSE r.current_league
+    END
+  FROM ranked r
+  -- En az 6 oyuncu yoksa yükselme/düşme yapma (6+ oyuncuda ilk 3 ile son 3 çakışmaz)
+  WHERE p.id = r.id AND r.player_count >= 6;
 
   -- Tüm haftalık skorları sıfırla
   UPDATE profiles SET weekly_score = 0, updated_at = now();
@@ -177,20 +160,16 @@ CREATE INDEX IF NOT EXISTS idx_friendships_friend ON friendships(friend_id);
 CREATE INDEX IF NOT EXISTS idx_profiles_friend_code ON profiles(friend_code);
 
 -- ============================================
--- CRON JOB: Haftalık reset (opsiyonel)
+-- CRON JOB: Haftalık reset
 -- ============================================
--- Supabase'de pg_cron aktifse aşağıdaki satırı çalıştırın:
 -- Her Pazar 21:00 UTC = Pazartesi 00:00 UTC+3 (Türkiye)
---
--- SELECT cron.schedule(
---   'weekly-league-reset',
---   '0 21 * * 0',
---   'SELECT weekly_league_reset()'
--- );
---
--- pg_cron yoksa Supabase Edge Function veya
--- harici bir cron servisi (cron-job.org vb.) kullanabilirsiniz.
--- Endpoint: Supabase Edge Function → SELECT weekly_league_reset()
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+
+SELECT cron.schedule(
+  'weekly-league-reset',
+  '0 21 * * 0',
+  'SELECT weekly_league_reset()'
+);
 
 -- ============================================
 -- 9. SOHBET (MESAJLASMA) SİSTEMİ

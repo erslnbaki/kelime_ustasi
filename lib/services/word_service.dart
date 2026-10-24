@@ -3598,17 +3598,4 @@ class WordService {
     }
   }
 
-  bool isValidWord(String word, int length) {
-    final upperWord = word.toUpperCase();
-    switch (length) {
-      case 4:
-        return _fourLetterWords.contains(upperWord);
-      case 5:
-        return _fiveLetterWords.contains(upperWord);
-      case 6:
-        return _sixLetterWords.contains(upperWord);
-      default:
-        return false;
-    }
-  }
 }

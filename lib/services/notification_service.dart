@@ -15,7 +15,6 @@ class NotificationService {
   static const int streakReminderId = 3;
   static const int comeBackId = 4;
   static const int leagueReminderId = 5;
-  static const int inactivityId = 6;
 
   static const String _channelId = 'kelime_ustasi_channel';
   static const String _channelName = 'Kelime Ustası Bildirimleri';

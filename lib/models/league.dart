@@ -23,13 +23,4 @@ enum LeagueTier {
     );
   }
 
-  LeagueTier? get nextLeague {
-    if (value >= 7) return null;
-    return LeagueTier.fromValue(value + 1);
-  }
-
-  LeagueTier? get previousLeague {
-    if (value <= 1) return null;
-    return LeagueTier.fromValue(value - 1);
-  }
 }

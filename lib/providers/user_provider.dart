@@ -340,17 +340,6 @@ class UserProvider with ChangeNotifier {
     });
   }
 
-  void checkVipStatus() {
-    // Artık RevenueCat yönetiyor, lokal kontrol yedek
-    if (_user.isVip && _user.vipExpiryDate != null) {
-      if (_user.vipExpiryDate!.isBefore(DateTime.now())) {
-        _user.isVip = false;
-        notifyListeners();
-        _saveUser();
-      }
-    }
-  }
-
   // ========== ELMAS SATIN ALMA (RevenueCat Consumable) ==========
 
   Future<int?> purchaseGems(String productId) async {
@@ -462,10 +451,6 @@ class UserProvider with ChangeNotifier {
     }
   }
 
-  void addGems(int amount) {
-    addDiamond(amount);
-  }
-
   // Lig ve skor
   Future<void> addWeeklyScore(int score) async {
     _user.weeklyScore += score;
@@ -473,12 +458,6 @@ class UserProvider with ChangeNotifier {
     _saveUser();
     // Supabase'e de gönder
     await _supabase.addWeeklyScore(score);
-  }
-
-  void resetWeeklyScore() {
-    _user.weeklyScore = 0;
-    notifyListeners();
-    _saveUser();
   }
 
   // Oyun bittiğinde çağrılır: XP'yi haftalık skora ekle + istatistik güncelle
@@ -535,16 +514,6 @@ class UserProvider with ChangeNotifier {
 
   // ========== UCRETSIZ IPUCU ==========
 
-  bool get hasFreeHint => _user.freeHints > 0;
-
-  void useFreeHint() {
-    if (_user.freeHints > 0) {
-      _user.freeHints--;
-      notifyListeners();
-      _saveUser();
-    }
-  }
-
   // Günün kelimesi metodları
   void completeDailyWord(bool won) {
     _user.resetDailyWordStatus();
@@ -582,11 +551,6 @@ class UserProvider with ChangeNotifier {
     return _user.canPlayDailyWord();
   }
 
-  // VIP özellikleri
-  int getMaxDailyHints() {
-    return _user.isVip ? 4 : 3; // VIP +1 ipucu
-  }
-
   bool canClaimDailyVipBonus() {
     if (!_user.isVip) return false;
     final now = DateTime.now();
@@ -607,10 +571,6 @@ class UserProvider with ChangeNotifier {
     return true;
   }
 
-  bool canPurchaseAvatar(Avatar avatar) {
-    return canBuyAvatar(avatar);
-  }
-
   // ========== GÜNLÜK GİRİŞ BONUSU ==========
 
   static const List<int> _dailyLoginGold = [10, 15, 20, 30, 40, 50, 60];
@@ -624,35 +584,6 @@ class UserProvider with ChangeNotifier {
     if (a == null) return false;
     final yesterday = b.subtract(const Duration(days: 1));
     return a.day == yesterday.day && a.month == yesterday.month && a.year == yesterday.year;
-  }
-
-  bool canClaimDailyLogin() {
-    final now = DateTime.now();
-    return !_isSameDay(_user.lastLoginDate, now);
-  }
-
-  int get currentLoginDay {
-    final now = DateTime.now();
-    // Streak devam ediyor mu kontrol et
-    if (_user.lastLoginDate == null) return 1;
-    if (_isSameDay(_user.lastLoginDate, now)) {
-      // Bugün zaten giriş yapılmış, mevcut streak gününü göster
-      return ((_user.loginStreak - 1) % 7) + 1;
-    }
-    if (_isYesterday(_user.lastLoginDate, now)) {
-      // Dün giriş yapılmış, streak devam ediyor
-      return (_user.loginStreak % 7) + 1;
-    }
-    // Streak kırılmış
-    return 1;
-  }
-
-  int get dailyLoginGoldReward {
-    return _dailyLoginGold[(currentLoginDay - 1).clamp(0, 6)];
-  }
-
-  bool get isDailyLoginDay7 {
-    return currentLoginDay == 7;
   }
 
   Future<Map<String, int>> claimDailyLogin() async {
@@ -696,11 +627,6 @@ class UserProvider with ChangeNotifier {
   }
 
   // ========== TEMA (THEME) SİSTEMİ ==========
-
-  GameTheme? get selectedTheme {
-    if (_user.currentTheme == null) return GameTheme.getById('default');
-    return GameTheme.getById(_user.currentTheme!);
-  }
 
   bool ownsTheme(String themeId) {
     return _user.ownedThemes.contains(themeId);
@@ -755,35 +681,6 @@ class UserProvider with ChangeNotifier {
       notifyListeners();
       _saveUser();
     }
-  }
-
-  bool canPurchaseTheme(GameTheme theme) {
-    // VIP-only theme kontrolü
-    if (theme.isVipOnly && !_user.isVip) {
-      return false;
-    }
-
-    // Zaten sahipse
-    if (ownsTheme(theme.id)) {
-      return false;
-    }
-
-    // Ücretsizse direkt alınabilir
-    if (theme.isFree) {
-      return true;
-    }
-
-    // Altın kontrolü
-    if (theme.goldCost > 0 && _user.gold >= theme.goldCost) {
-      return true;
-    }
-
-    // Elmas kontrolü
-    if (theme.gemCost > 0 && _user.diamond >= theme.gemCost) {
-      return true;
-    }
-
-    return false;
   }
 
   // ========== SES AYARLARI ==========

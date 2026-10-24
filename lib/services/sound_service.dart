@@ -54,10 +54,6 @@ class SoundService {
     await _playSfx('sounds/hint.ogg');
   }
 
-  Future<void> playReward() async {
-    await _playSfx('sounds/reward.ogg');
-  }
-
   Future<void> _playSfx(String assetPath) async {
     if (!_soundEnabled) return;
     try {
@@ -86,20 +82,6 @@ class SoundService {
     try {
       await _musicPlayer.stop();
       _musicPlaying = false;
-    } catch (_) {}
-  }
-
-  Future<void> pauseMusic() async {
-    if (!_musicPlaying) return;
-    try {
-      await _musicPlayer.pause();
-    } catch (_) {}
-  }
-
-  Future<void> resumeMusic() async {
-    if (!_musicEnabled || !_musicPlaying) return;
-    try {
-      await _musicPlayer.resume();
     } catch (_) {}
   }
 

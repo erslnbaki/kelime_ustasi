@@ -11,22 +11,21 @@ class RevenueCatService {
   static const String _appleApiKey = 'YOUR_APPLE_API_KEY';
 
   static const String entitlementId = 'vip';
-  static const String monthlyProductId = 'vip_monthly';
 
   // Elmas paket ürün kimlikleri (consumable)
   static const Map<String, int> gemProducts = {
-    'gems-50': 50,
-    'gems-120': 120,
-    'gems-300': 300,
-    'gems-800': 800,
+    'gems_50': 50,
+    'gems_120': 120,
+    'gems_300': 300,
+    'gems_800': 800,
   };
 
   // Bonus miktarları
   static const Map<String, int> gemBonuses = {
-    'gems-50': 0,
-    'gems-120': 24,
-    'gems-300': 150,
-    'gems-800': 300,
+    'gems_50': 0,
+    'gems_120': 24,
+    'gems_300': 150,
+    'gems_800': 300,
   };
 
   bool _isInitialized = false;

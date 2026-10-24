@@ -8,10 +8,23 @@ class AdService {
   static const String _rewardedAdUnitId = 'ca-app-pub-7761905529681805/5440679573';
   static const String _bannerAdUnitId = 'ca-app-pub-7761905529681805/8660952862';
 
+  // Kendi cihazlarımız: hep test reklamı alır, AdMob hesabı askıya alınmaz.
+  // Yeni cihaz kimliği logcat'te "setTestDeviceIds" satırında yazar.
+  static const List<String> _testDeviceIds = [
+    '736F486F21C18B259AABB4D2C7BA419D', // telefon (Xiaomi 23013PC75G)
+  ];
+
   RewardedAd? _rewardedAd;
   bool _isLoading = false;
 
   Future<void> initialize() async {
+    await MobileAds.instance.updateRequestConfiguration(
+      // PG: yetişkin/erotik reklamlar gelmez (panel ayarından bağımsız)
+      RequestConfiguration(
+        testDeviceIds: _testDeviceIds,
+        maxAdContentRating: MaxAdContentRating.pg,
+      ),
+    );
     await MobileAds.instance.initialize();
     loadRewardedAd();
   }

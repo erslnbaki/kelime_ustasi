@@ -67,9 +67,6 @@ class Game {
     return board[currentRow].every((tile) => tile.letter.isNotEmpty);
   }
 
-  // Kalan tahmin sayısı
-  int get remainingAttempts => maxAttempts - currentRow;
-
   // Klavye durumlarını hesapla
   Map<String, TileState> get keyboardStatus {
     return GuessChecker.getKeyboardStates(board);
